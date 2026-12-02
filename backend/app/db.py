@@ -97,7 +97,15 @@ def init_schema(conn: sqlite3.Connection) -> None:
           exhausted TEXT NOT NULL,
           soft_limit INTEGER NOT NULL,
           scrub TEXT NOT NULL,
-          wear_limit INTEGER NOT NULL
+          wear_limit INTEGER NOT NULL,
+          bad_write TEXT NOT NULL DEFAULT '听旧号'
         );
         """
     )
+    _migrate_rules_bad_write(conn)
+
+
+def _migrate_rules_bad_write(conn: sqlite3.Connection) -> None:
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(block_rules)").fetchall()}
+    if cols and "bad_write" not in cols:
+        conn.execute("ALTER TABLE block_rules ADD COLUMN bad_write TEXT NOT NULL DEFAULT '听旧号'")

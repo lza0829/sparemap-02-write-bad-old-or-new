@@ -13,6 +13,10 @@ class RulesIn(BaseModel):
     soft_limit: int | None = None
     scrub: str | None = None
     wear_limit: int | None = None
+    bad_write: str | None = None
+
+
+_BAD_WRITE_CHOICES = ("听旧号", "听新号")
 
 
 @router.get("/块规")
@@ -33,8 +37,11 @@ def patch_rules(body: RulesIn):
         soft_limit = body.soft_limit if body.soft_limit is not None else row["soft_limit"]
         scrub = body.scrub if body.scrub is not None else row["scrub"]
         wear_limit = body.wear_limit if body.wear_limit is not None else row["wear_limit"]
+        bad_write = body.bad_write if body.bad_write is not None else row["bad_write"]
+        if bad_write not in _BAD_WRITE_CHOICES:
+            raise HTTPException(400, f"坏块写入策略只能是 {_BAD_WRITE_CHOICES}")
         conn.execute(
-            "UPDATE block_rules SET pick=?, exhausted=?, soft_limit=?, scrub=?, wear_limit=? WHERE id=?",
-            (pick, exhausted, soft_limit, scrub, wear_limit, row["id"]),
+            "UPDATE block_rules SET pick=?, exhausted=?, soft_limit=?, scrub=?, wear_limit=?, bad_write=? WHERE id=?",
+            (pick, exhausted, soft_limit, scrub, wear_limit, bad_write, row["id"]),
         )
         return row_dict(conn.execute("SELECT * FROM block_rules WHERE id=?", (row["id"],)).fetchone())

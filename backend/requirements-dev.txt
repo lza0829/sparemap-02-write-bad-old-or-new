@@ -1,0 +1,4 @@
+# 夹具/联调依赖（运行 backend/tests 下的纸面夹具时安装）
+# 用法：python -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
+pytest==9.2.0
+httpx==0.29.0

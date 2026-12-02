@@ -181,6 +181,11 @@ def write_lba(conn, lba: int, payload: str, cut: bool) -> dict:
     if block is None:
         raise HTTPException(404, "映射指向的物理块不在")
     rules = rules_one(conn)
+    # 听旧号：写入按下时映射上的旧物理号已坏，则本笔必败。
+    # 在任何取备块/落盘之前拒绝，db() 上下文统一 rollback，映射、备块池、迁迹、代次全不动。
+    if not cut and block["kind"] == "已坏" and rules["bad_write"] == "听旧号":
+        _log(conn, media["id"], "写", lba, block["phys_no"], payload, "听旧号拒写")
+        raise HTTPException(409, "映射旧物理号已坏，按听旧号拒写，映射未改")
     wear_force = block["wear"] >= rules["wear_limit"] and block["kind"] == "在用"
     need_move = cut or block["kind"] == "已坏" or wear_force
     if need_move:
@@ -221,6 +226,9 @@ def write_lba(conn, lba: int, payload: str, cut: bool) -> dict:
             _proj(conn, media["id"], "半截", lba, f"物{old_phys}有字节·物{spare['phys_no']}空")
             if block["kind"] in ("在用", "残留", "已坏"):
                 _queue_erase(conn, media["id"], old_phys)
+            # 半截水位命中：以上为半截过程记账，整笔判失败并回滚，
+            # 映射回到写前、备块不被占用、不留持久错位、物4仍已坏。
+            raise HTTPException(409, "半截水位命中，整笔回退，映射未改")
         else:
             conn.execute(
                 "UPDATE blocks SET kind='在用', payload=?, wear=wear+1, soft_hits=0 WHERE id=?",
